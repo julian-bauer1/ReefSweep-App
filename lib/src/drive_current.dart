@@ -5,6 +5,7 @@ class DriveCurrentPanel extends StatefulWidget {
   final int manual;
   final bool editable;
   final bool busy;
+  final bool hardstop;
   final Future<void> Function(int, int) onSave;
 
   const DriveCurrentPanel({
@@ -13,6 +14,7 @@ class DriveCurrentPanel extends StatefulWidget {
     required this.manual,
     required this.editable,
     required this.busy,
+    this.hardstop = false,
     required this.onSave,
   });
 
@@ -70,7 +72,9 @@ class _DriveCurrentPanelState extends State<DriveCurrentPanel> {
     children: [
       const Divider(),
       Text('Fahrstrom', style: Theme.of(context).textTheme.titleMedium),
-      const Text('Sollwerte in mA RMS für R110. Kalibrierung, Nachreferenzierung und Haltestrom bleiben bei 250 mA.'),
+      if (widget.hardstop)
+        const Text('Sollwerte in mA RMS für R110. Anschlagfahrt und Haltestrom bleiben bei 250 mA.')
+      else const Text('Sollwerte in mA RMS für R110. Kalibrierung, Nachreferenzierung und Haltestrom bleiben bei 250 mA.'),
       selector('Automatik', automatic, (v) => automatic = v),
       selector('Manuell', manual, (v) => manual = v),
       const SizedBox(height: 8),

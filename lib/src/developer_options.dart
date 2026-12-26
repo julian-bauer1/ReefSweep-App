@@ -212,7 +212,10 @@ class _ReefDeveloperOptionsPageState extends State<ReefDeveloperOptionsPage> {
               'StallGuard oder Referenzparametern können die Mechanik beschädigen. '
               'Der Entwicklermodus ist keine Sicherheitsauthentifizierung.'),
           const SizedBox(height: 16),
-          if (_stepper) ...[
+          if (_stepper && _service['hardstop'] == true) ...[
+            const Text('Einmalige Anschlagfahrt · 325° · 3200 Pulse/U · 250 mA. '
+              'Seite und Fahrströme in den Geräteeinstellungen wählen.'),
+          ] else if (_stepper) ...[
             const Text('TMC2209 · Treiberparameter',
                 style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
@@ -285,13 +288,13 @@ class _ReefDeveloperOptionsPageState extends State<ReefDeveloperOptionsPage> {
                 'Hardware-Sicherheitsgrenzen.'),
           ],
           const SizedBox(height: 16),
-          if (!_profileMotion)
+          if (!_profileMotion && _service['hardstop'] != true)
             FilledButton.icon(
                 onPressed: !_allowed || _busy ? null : _apply,
                 icon: const Icon(Icons.tune),
                 label: const Text('Übernehmen (nur RAM)')),
           const SizedBox(height: 8),
-          if (!_profileMotion)
+          if (!_profileMotion && _service['hardstop'] != true)
             OutlinedButton.icon(
                 onPressed: !_allowed || _busy ? null : _save,
                 icon: const Icon(Icons.save_outlined),
