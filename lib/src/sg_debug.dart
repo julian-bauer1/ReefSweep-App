@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'app_state.dart';
+import 'drive_current.dart';
 
 class SgDebug extends StatefulWidget {
   final ReefAppState app;
@@ -55,7 +56,7 @@ class _SgDebugState extends State<SgDebug> {
     });
   }
 
-  Future<void> _request(String command) async {
+  Future<void> _request(String command, {int? automatic, int? manual}) async {
     if (sending && command != 'cancel') return;
     final device = widget.app.devices[widget.id];
     if (device == null) return;
@@ -69,7 +70,7 @@ class _SgDebugState extends State<SgDebug> {
         title: Text(command == 'home' ? 'Beide Anschläge kalibrieren?' : 'Nachreferenzierung aktivieren?'),
         content: Text(command == 'home'
           ? 'Motor AUS, beide Anschläge montiert, gesamter Weg frei. '
-            '${free ? "Start aus aktueller Lage, zuerst nach links." : "Vor dem Start die Nocke mittig ausrichten."} '
+            'Die Nocke sollte vor dem Start mittig stehen. Nur stromlos ausrichten. '
             'Die Achse fährt sofort los. Abschaltung an der Versorgung bereithalten.'
           : 'Im Automatikbetrieb fährt der Motor am gewählten Umkehrpunkt über die Profilgrenze hinaus bis zum Anschlag. Den gesamten Weg freihalten.'),
         actions: [
@@ -106,11 +107,18 @@ class _SgDebugState extends State<SgDebug> {
       final result = command == 'read' ? await api.service(device.host)
         : await api.serviceCommand(device.host, command, {
           'device_id':widget.id,
+          if (command == 'currents') ...{'auto_ma':'$automatic','manual_ma':'$manual'},
           if (command == 'home' && free) 'free_start':'1',
           if (command == 'home' && !free) 'centered':'1',
           if (command == 'interval') ...{'minutes':'$value','side':'$side','speed':'$speed'},
         });
       if (!mounted || seq != requestId) return;
+      if (command == 'currents') {
+        if (result['auto_ma'] != automatic || result['manual_ma'] != manual) {
+          throw const FormatException('Fahrströme wurden nicht bestätigt.');
+        }
+        feedback = 'Fahrströme gespeichert.';
+      }
       setState(() => data = result);
       if (!active) await widget.refresh();
     } catch (e) {
@@ -138,13 +146,27 @@ class _SgDebugState extends State<SgDebug> {
       OutlinedButton(onPressed: () => _request('cancel'), child: const Text('Abbrechen / Motor AUS')),
       TextButton(onPressed: sending ? null : () => _request('read'), child: const Text('Status lesen')),
       const Text('HTTP kann während schneller Fahrten verzögert sein. Motor AUS löscht die Referenz.'),
+      if (data['last_fault'] case final Map<String, dynamic> fault) ...[
+        const Divider(),
+        SelectableText(formatLastFault(fault)),
+        const Text('Bleibt bis zum nächsten Fehler oder Neustart abrufbar.'),
+      ],
+      if (data['auto_ma'] is int && data['manual_ma'] is int)
+        DriveCurrentPanel(
+          key: ValueKey("${widget.id}/${data['auto_ma']}/${data['manual_ma']}"),
+          automatic: data['auto_ma'] as int,
+          manual: data['manual_ma'] as int,
+          editable: !active && data['current_editable'] == true,
+          busy: sending,
+          onSave: (a, m) => _request('currents', automatic: a, manual: m),
+        ),
       if (free) ...[
         const Divider(),
         Text('Mechanik ${data['travel_deg']}° · Arbeitsbereich ±${data['limit_deg']}°'),
         Text('Aktiv bis Neustart · ${data['reference_minutes']} min · ${data['ref_side']==1?"rechts":"links"} · max. ${data['ref_speed']} °/s'),
         if (data['referenced']==true && data['reference_minutes']!=0 && !active)
           Text('Fällig in ${data['due_s']} s beim letzten Abruf'),
-        const Text('Nach Neustart 60 min, links, max. 5 °/s. Die Fahrt verlässt den Profilbereich.'),
+        const Text('Nach Neustart gilt die Firmware-Vorgabe. Die Fahrt verlässt den Profilbereich.'),
         const SizedBox(height: 12),
         TextField(controller: minutes, keyboardType: TextInputType.number,
           decoration: const InputDecoration(labelText: 'Minuten · 0 = aus')),
@@ -172,7 +194,7 @@ class _SgDebugState extends State<SgDebug> {
         Text(data['save_pending']==true?'Speicherung ausstehend':'Kein ausstehender Schreibvorgang'),
       ],
       const Divider(),
-      SelectableText('Letzter Fehler ${data['last_stop'] ?? "–"}\n'
+      SelectableText('Letzter Motorstopp ${data['last_stop'] ?? "–"}\n'
         'UART ${data['uart_ok']} · fehlerhaft ${data['uart_bad']} · Timeouts ${data['uart_timeouts']}\n'
         'DRV ${data['drv']} · GSTAT ${data['gstat']} · SG ${data['sg_result']}\n'
         'Schritte (geschätzt/Ziel) ${data['steps']} / ${data['target_steps']}\n'

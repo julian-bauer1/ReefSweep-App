@@ -227,7 +227,9 @@ class _ReefDeveloperOptionsPageState extends State<ReefDeveloperOptionsPage> {
                           ? (_) => setState(() {})
                           : null,
                       decoration: InputDecoration(
-                          labelText: _service['home_free']==true && field.key=='travel_deg'
+                          labelText: _service['auto_ma']!=null && field.key=='motor_current_ma'
+                              ? 'Referenz- und Haltestrom (mA RMS)'
+                              : _service['home_free']==true && field.key=='travel_deg'
                               ? 'Bereich 90–315° oder V5.2 mit 325°' : field.value,
                           border: const OutlineInputBorder()))),
             DropdownButtonFormField<int>(

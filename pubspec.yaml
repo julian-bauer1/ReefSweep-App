@@ -1,5 +1,5 @@
 name: reefsweep
-version: 0.2.11+21
+version: 0.2.12+22
 description: Native local controller for ReefSweep aquarium flow heads
 publish_to: none
 environment:
