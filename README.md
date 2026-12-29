@@ -1,12 +1,12 @@
 # ReefSweep-App
 
-Eigenständiges Flutter-Projekt für Android · Version 0.2.16+26
+Eigenständiges Flutter-Projekt für Android · Version 0.3.0+27
 
 Der Tag `baseline/app` markiert den unveränderten Inhalt von
 [apps/reefsweep_flutter](https://github.com/julian-bauer1/ReefSweep/tree/47cc9fa45e2239db0f5f1eb6665f2edc65ab2bee/apps/reefsweep_flutter) im Stepper-Commit `47cc9fa`.
 Die acht übernommenen Commits haben durch den Verzeichniswechsel neue Git-IDs.
 Die App enthält das lokale Android-Plugin `scripts/reef_setup`. Die Android-ID
-bleibt `io.reefsweep.reefsweep`. Die Servo-Erweiterungen folgen separat.
+bleibt `io.reefsweep.reefsweep`. [Servo-Bedienung und Gerätetest](docs/Servo-0.3.0.md).
 
 ## Schnellstart in Git Bash
 

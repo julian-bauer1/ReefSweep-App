@@ -6,6 +6,8 @@ import 'package:reefsweep/src/api.dart';
 import 'package:reefsweep/src/app_state.dart';
 import 'package:reefsweep/src/device_store.dart';
 import 'package:reefsweep/src/home.dart';
+import 'package:reefsweep/src/app_preferences.dart';
+import 'test_preferences.dart';
 import 'package:reefsweep/src/device.dart';
 import 'package:reefsweep/src/models.dart';
 
@@ -28,7 +30,7 @@ void main() {
   testWidgets('manual fallback OK and Cancel close without Flutter lifecycle exception',
       (tester) async {
     final state = _OfflineTestState();
-    await tester.pumpWidget(MaterialApp(home: ReefHome(state: state)));
+    await tester.pumpWidget(MaterialApp(home: ReefHome(state: state, preferences: ReefAppPreferences(TestPreferences()))));
     await tester.tap(find.byTooltip('Dreheinheit hinzufügen'));
     await tester.pumpAndSettle();
     expect(find.text('Im Heim-WLAN gefunden'), findsOneWidget);

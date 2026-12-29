@@ -6,6 +6,9 @@ import 'package:http/http.dart' as http;
 import 'models.dart';
 import 'profiles_models.dart';
 import 'wifi_models.dart';
+import 'servo_model.dart';
+
+part 'servo_api.dart';
 
 class ReefApiException implements Exception {
   final String message;

@@ -141,7 +141,7 @@ class _ArcPainter extends CustomPainter {
       final label = TextPainter(
         text: TextSpan(
           text: shown,
-          style: TextStyle(color: labelColor, fontSize: 11),
+          style: TextStyle(color: labelColor, fontSize: 11, fontFamily: 'Roboto'),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -178,7 +178,10 @@ class ReefTravelScale extends StatelessWidget {
   const ReefTravelScale({super.key, required this.zones, required this.position});
 
   @override
-  Widget build(BuildContext context) => ReefArc(zones: zones, position: position);
+  Widget build(BuildContext context) => Semantics(
+    label: zones == null ? null : 'Verfahrbereich ${zones!.minSafety}° bis ${zones!.maxSafety}°',
+    child: ReefArc(zones: zones, position: position),
+  );
 }
 
 /// Interactive variant used by zone editors. It keeps the same geometry as
@@ -253,16 +256,24 @@ class _ReefArcEditorState extends State<ReefArcEditor> {
   double _angleAt(Offset position, Size size) {
     final d = position - _center(size);
     var degrees = math.atan2(d.dy, d.dx) * 180 / math.pi - 270;
-    while (degrees < -180) degrees += 360;
-    while (degrees > 180) degrees -= 360;
+    while (degrees < -180) {
+      degrees += 360;
+    }
+    while (degrees > 180) {
+      degrees -= 360;
+    }
     final index = _activeHandle;
     if (index != null && index >= 0 && index < widget.handles.length) {
       final current = widget.handles[index];
       // Unwrap around the handle being dragged. This keeps the two endpoints
       // of a full 360-degree travel distinct instead of making -180 jump to
       // +180 (or vice versa) while crossing the seam.
-      while (degrees - current > 180) degrees -= 360;
-      while (current - degrees > 180) degrees += 360;
+      while (degrees - current > 180) {
+        degrees -= 360;
+      }
+      while (current - degrees > 180) {
+        degrees += 360;
+      }
     }
     return degrees;
   }

@@ -1,5 +1,5 @@
 name: reefsweep
-version: 0.2.16+26
+version: 0.3.0+27
 description: Native local controller for ReefSweep aquarium flow heads
 publish_to: none
 environment:
@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.5.0
+  file_selector: ^1.0.3
   package_info_plus: ^8.3.0
   crypto: ^3.0.6
   nsd: ^5.0.1

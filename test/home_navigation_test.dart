@@ -6,6 +6,8 @@ import 'package:reefsweep/src/api.dart';
 import 'package:reefsweep/src/app_state.dart';
 import 'package:reefsweep/src/device_store.dart';
 import 'package:reefsweep/src/home.dart';
+import 'package:reefsweep/src/app_preferences.dart';
+import 'test_preferences.dart';
 import 'package:reefsweep/src/models.dart';
 
 class _NoStorage extends ReefDeviceStore {
@@ -25,9 +27,9 @@ class _ScreenState extends ReefAppState {
 void main() {
   testWidgets('Empty overview retains Wi-Fi placeholder and offers demo', (tester) async {
     final state = _ScreenState();
-    await tester.pumpWidget(MaterialApp(home: ReefHome(state: state)));
+    await tester.pumpWidget(MaterialApp(home: ReefHome(state: state, preferences: ReefAppPreferences(TestPreferences()))));
     await tester.pumpAndSettle();
-    expect(find.text('Noch keine Dreheinheit gefunden'), findsOneWidget);
+    expect(find.text('Noch keine Dreheinheit eingerichtet'), findsOneWidget);
     expect(find.byIcon(Icons.wifi_find_rounded), findsWidgets);
     expect(find.text('Demo-Modus'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -40,7 +42,7 @@ void main() {
     const unit = ReefDevice(id: 'reefsweep-000001',
       name: 'Mein Riff', host: '192.168.1.20');
     state.devices[unit.id] = unit;
-    await tester.pumpWidget(MaterialApp(home: ReefHome(state: state)));
+    await tester.pumpWidget(MaterialApp(home: ReefHome(state: state, preferences: ReefAppPreferences(TestPreferences()))));
     await tester.pumpAndSettle();
     expect(find.text('Mein Riff'), findsOneWidget);
     expect(find.text('● Offline'), findsOneWidget);

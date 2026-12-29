@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 
 import 'app_state.dart';
 import 'app_theme.dart';
@@ -606,6 +607,7 @@ class _ReefProfilesPageState extends State<ReefProfilesPage> {
             final size = Size(constraints.maxWidth, constraints.maxHeight);
             return GestureDetector(
               key: const Key('schedule-clock-editor'),
+              dragStartBehavior: DragStartBehavior.down,
               behavior: HitTestBehavior.opaque,
               onPanDown: _busy
                   ? null

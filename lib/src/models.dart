@@ -30,6 +30,9 @@ class ReefDevice {
   final bool smartHomingSupported;
   final bool livePositionSupported;
   final bool profilesSupported;
+  final bool servoProfiles;
+  final bool zonesWritable;
+  bool get isServoController => motorKind == ReefMotorKind.servo && servoProfiles;
   final String firmware;
   final bool feedback;
   final int zonesMax;
@@ -52,6 +55,8 @@ class ReefDevice {
     this.smartHomingSupported = false,
     this.livePositionSupported = false,
     this.profilesSupported = false,
+    this.servoProfiles = false,
+    this.zonesWritable = true,
     this.firmware = '',
     this.feedback = false,
     this.zonesMax = 6,
@@ -77,6 +82,8 @@ class ReefDevice {
     bool? smartHomingSupported,
     bool? livePositionSupported,
     bool? profilesSupported,
+    bool? servoProfiles,
+    bool? zonesWritable,
     String? board,
     ReefMotorKind? motorKind,
     double? motorMinDeg,
@@ -99,6 +106,8 @@ class ReefDevice {
     smartHomingSupported: smartHomingSupported ?? this.smartHomingSupported,
     livePositionSupported: livePositionSupported ?? this.livePositionSupported,
     profilesSupported: profilesSupported ?? this.profilesSupported,
+    servoProfiles: servoProfiles ?? this.servoProfiles,
+    zonesWritable: zonesWritable ?? this.zonesWritable,
     board: board ?? this.board,
     motorKind: motorKind ?? this.motorKind,
     motorMinDeg: motorMinDeg ?? this.motorMinDeg,
@@ -127,6 +136,8 @@ class ReefDevice {
       smartHomingSupported: c['smart_homing'] == true,
       livePositionSupported: c['live_position'] == true,
       profilesSupported: c['profiles'] == true && c['schedule'] == true,
+      servoProfiles: c['servo_profiles'] == true && c['servo_schedule'] == true,
+      zonesWritable: c['zones_write'] != false,
       firmware: (json['firmware'] as String?) ?? '',
       feedback: c['position_feedback'] == true,
       zonesMax: (c['zones_max'] as num?)?.toInt() ?? 6,
@@ -155,6 +166,8 @@ class ReefDevice {
     'smart_homing': smartHomingSupported,
     'live_position': livePositionSupported,
     'profiles': profilesSupported,
+    'servo_profiles': servoProfiles,
+    'zones_write': zonesWritable,
     'motor_kind': motorKind.code,
     'motor_min_deg': motorMinDeg,
     'motor_max_deg': motorMaxDeg,
@@ -176,6 +189,8 @@ class ReefDevice {
     smartHomingSupported: v['smart_homing'] == true,
     livePositionSupported: v['live_position'] == true,
     profilesSupported: v['profiles'] == true,
+    servoProfiles: v['servo_profiles'] == true,
+    zonesWritable: v['zones_write'] != false,
     board: v['board'] as String? ?? '',
     motorKind: ReefMotorKind.fromCode(v['motor_kind']),
     motorMinDeg: (v['motor_min_deg'] as num?)?.toDouble(),

@@ -9,6 +9,8 @@ import 'models.dart';
 import 'sg_debug.dart';
 import 'reef_demo.dart';
 import 'calibration_page.dart';
+import 'servo_editor.dart';
+import 'servo_service.dart';
 import 'developer_options.dart';
 
 /// Device-specific settings and diagnostics, separate from the motor controls.
@@ -254,7 +256,7 @@ class _ReefDeviceSettingsPageState extends State<ReefDeviceSettingsPage> {
           _detail('Betriebsmodus', status?.mode ?? 'Status wird geladen'),
           _detail('Bewegungszustand (Firmware-Planer)',
             status?.motionState ?? 'Nicht verfügbar',
-            note: status?.mode == 'MANUAL'
+            note: device?.isServoController != true && status?.mode == 'MANUAL'
               ? 'Im MANUAL-Modus bleibt der Auto-Bewegungsplaner auf STOPPED. Der manuelle Antrieb bewegt sich unabhängig davon.'
               : null),
           _detail('Motor / PWM', status == null ? 'Nicht verfügbar' :
@@ -279,6 +281,23 @@ class _ReefDeviceSettingsPageState extends State<ReefDeviceSettingsPage> {
           SgDebug(app: widget.state, id: widget.deviceId, initial: _service!, refresh: _refresh),
         const SizedBox(height: 12),
         Card(child: Column(children: [
+          if(!_demo && device!=null && device.isServoController)...[
+            ListTile(leading:const Icon(Icons.tune),title:const Text('Servokalibrierung'),
+              subtitle:const Text('PWM, Richtung, Neustart und Haltesignal'),
+              trailing:const Icon(Icons.chevron_right),
+              onTap:()async{
+                await Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>ServoEditor(api:widget.state.api,device:device,calibration:true)));
+                if(mounted)await _refresh();
+              }),
+            const Divider(height:1),
+            ListTile(leading:const Icon(Icons.wifi),title:const Text('Servo-Service'),
+              subtitle:const Text('Diagnose, Heim-WLAN und Firmware-Update'),
+              trailing:const Icon(Icons.chevron_right),
+              onTap:()async{
+                await Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>ServoService(api:widget.state.api,device:device)));
+                if(mounted)await _refresh();
+              }),
+          ] else ...[
           ListTile(
             leading: const Icon(Icons.system_update_alt_rounded),
             title: const Text('Firmware-Update'),
@@ -321,6 +340,7 @@ class _ReefDeviceSettingsPageState extends State<ReefDeviceSettingsPage> {
                 await _refresh();
               } : null,
           ),
+          ],
         ])),
       ]),
     );

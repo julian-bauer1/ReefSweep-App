@@ -59,8 +59,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(
       body: ReefTravelScale(zones: z, position: 120))));
     expect(find.text('120.0°'), findsOneWidget);
-    expect(find.text('-135°'), findsOneWidget);
-    expect(find.text('135°'), findsOneWidget);
+    // The scale labels are painted on Canvas, not separate Text widgets.
+    expect(find.bySemanticsLabel(RegExp('Verfahrbereich -135.0° bis 135.0°')), findsOneWidget);
+    final arc = tester.widget<ReefArc>(find.byType(ReefArc));
+    expect(arc.zones!.minSafety, -135);
+    expect(arc.zones!.maxSafety, 135);
   });
 
   test('old stored records do not silently default to servo', () {

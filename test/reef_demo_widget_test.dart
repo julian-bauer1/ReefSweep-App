@@ -29,9 +29,9 @@ void main() {
     expect(find.text('STOPPED \u00b7 Zone 1 von 1'), findsOneWidget);
     // The zone card is below the fold in the scrolling device page.
     // Scroll until it is built before asserting its firmware defaults.
-    await tester.scrollUntilVisible(find.textContaining('-90° bis 90°'), 160,
+    await tester.scrollUntilVisible(find.textContaining('-90.0° bis 90.0°'), 160,
       scrollable: find.byType(Scrollable).first);
-    expect(find.textContaining('-90° bis 90°'), findsOneWidget);
+    expect(find.textContaining('-90.0° bis 90.0°'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Start'), -160,
       scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Start'));
@@ -67,9 +67,9 @@ void main() {
     expect(find.text('STOPPED \u00b7 Zone 1 von 1'), findsOneWidget);
     // The zone card is below the fold in the scrolling device page.
     // Scroll until it is built before asserting its firmware defaults.
-    await tester.scrollUntilVisible(find.textContaining('-90° bis 90°'), 160,
+    await tester.scrollUntilVisible(find.textContaining('-90.0° bis 90.0°'), 160,
       scrollable: find.byType(Scrollable).first);
-    expect(find.textContaining('-90° bis 90°'), findsOneWidget);
+    expect(find.textContaining('-90.0° bis 90.0°'), findsOneWidget);
     // Firmware update and service diagnostics are on a distinct settings page,
     // available in demo without any attached ESP8266.
     expect(find.byTooltip('Geräteeinstellungen'), findsOneWidget);

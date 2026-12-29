@@ -174,7 +174,7 @@ class ReefAppState extends ChangeNotifier {
       if (_disposed || devices[id]?.host != d.host) return;
       offline.add(id);
       // DHCP fallback for saved ReefSweep IDs. Never send a motor command.
-      if (RegExp(r'^reefsweep-[0-9a-fA-F]+$').hasMatch(id) && d.host != '$id.local') {
+      if (RegExp(r'^reefsweep-(?:servo-)?[0-9a-fA-F]+$').hasMatch(id) && d.host != '$id.local') {
         try {
           final candidate = await api.identify('$id.local');
           if (!_disposed && devices[id]?.host == d.host && candidate.id == id) {

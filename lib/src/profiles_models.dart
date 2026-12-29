@@ -154,7 +154,9 @@ class ReefRotationProfile {
   /// Names and symbols must not restart the simulation's motion ramp.
   bool hasSameMotionAs(ReefRotationProfile other) {
     if (!configured || !other.configured || acceleration != other.acceleration ||
-        dwellMs != other.dwellMs) return false;
+        dwellMs != other.dwellMs) {
+      return false;
+    }
     final a = effectiveZones.toForm();
     final b = other.effectiveZones.toForm();
     return a.length == b.length && a.entries.every((entry) => b[entry.key] == entry.value);

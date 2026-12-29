@@ -243,7 +243,8 @@ class _ReefHomeState extends State<ReefHome> with WidgetsBindingObserver {
         onSelected: (choice) => _remove(device,choice=='reset'),
         itemBuilder: (_) => [
           const PopupMenuItem(value:'forget',child:Text('Aus App entfernen')),
-          PopupMenuItem(value:'reset',enabled:online,child:const Text('WLAN löschen und neu einrichten')),
+          if (!device.isServoController)
+            PopupMenuItem(value:'reset',enabled:online,child:const Text('WLAN löschen und neu einrichten')),
         ]),
       onTap: () => Navigator.push(context, MaterialPageRoute(
         builder: (_) => ReefDevicePage(state: state, id: device.id))),

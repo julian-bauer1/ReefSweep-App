@@ -106,6 +106,9 @@ void main() {
     await tester.tap(find.text('Manuell wählen'));
     await tester.pumpAndSettle();
     expect(accepted, isTrue);
+    // The confirmation is above the profile card in the lazy ListView.
+    await tester.scrollUntilVisible(find.byKey(const Key('save-confirmation-awaiting')), -160);
+    await tester.pumpAndSettle();
     expect(find.text('Dauerhaft im Gerät gespeichert.'), findsNothing);
     expect(find.byKey(const Key('save-confirmation-awaiting')), findsOneWidget);
     expect(find.textContaining('Speicherbestätigung noch nicht erreichbar'),
@@ -219,9 +222,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
     expect(zoneReads, 3);
-    await tester.scrollUntilVisible(find.textContaining('0° bis 90°'), 160,
+    await tester.scrollUntilVisible(find.textContaining('0.0° bis 90.0°'), 160,
         scrollable: find.byType(Scrollable).first);
-    expect(find.textContaining('0° bis 90°'), findsOneWidget);
+    expect(find.textContaining('0.0° bis 90.0°'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     state.dispose();

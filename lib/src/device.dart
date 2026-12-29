@@ -5,6 +5,8 @@ import 'version_label.dart';
 import 'app_state.dart';
 import 'api.dart';
 import 'arc.dart';
+import 'servo_model.dart';
+import 'servo_editor.dart';
 import 'models.dart';
 import 'profiles_page.dart';
 import 'zones.dart';
@@ -28,6 +30,22 @@ class ReefDevicePage extends StatefulWidget {
 class _ReefDevicePageState extends State<ReefDevicePage>
     with WidgetsBindingObserver {
   ReefStatus? status;
+  ServoSnapshot? _servo;
+  int _nextServoMs=0;
+  bool get _isServo => !widget.demo && widget.state.devices[widget.id]?.isServoController == true;
+
+  Future<void> _servoSnapshot() async {
+    final device=widget.state.devices[widget.id];
+    if(device==null||!device.isServoController)return;
+    final value=await widget.state.api.servoState(device);
+    if(!mounted||device.host!=widget.state.devices[widget.id]?.host)return;
+    _nextServoMs=_liveClock.elapsedMilliseconds+1000;
+    _livePosition.value=value.position;
+    setState((){
+      _servo=value;
+      zones=value.config.zones(value.active);
+    });
+  }
   ReefZones? zones;
   Timer? timer;
   Timer? _retry;
@@ -127,7 +145,15 @@ class _ReefDevicePageState extends State<ReefDevicePage>
     if (!_online && error != null && mounted) setState(() => error = null);
     try {
       final endpoint = host;
-      await widget.state.api.assertIdentity(endpoint, widget.id);
+      final identity=await widget.state.api.identify(endpoint);
+      if(identity.id!=widget.id){
+        throw const ReefApiException('Geräte-ID stimmt nicht. Steuerung gesperrt.');
+      }
+      if(!mounted || host!=endpoint)return false;
+      final known=widget.state.devices[widget.id]!;
+      if(identity.isServoController || known.isServoController){
+        widget.state.devices[widget.id]=identity.copyWith(name:known.name);
+      }
       final snapshot = await widget.state.api.get(endpoint, 'status');
       final s = ReefStatus.fromJson(snapshot);
       // A failed /zones request must never suppress an otherwise healthy
@@ -150,7 +176,9 @@ class _ReefDevicePageState extends State<ReefDevicePage>
           status: s,
         );
       }
-      if (zones == null || forceZones) {
+      if (_isServo) {
+        await _servoSnapshot();
+      } else if (zones == null || forceZones) {
         try {
           final z = await widget.state.api.zones(
             endpoint,
@@ -198,6 +226,16 @@ class _ReefDevicePageState extends State<ReefDevicePage>
     }
     _liveInFlight = true;
     try {
+      if(_isServo && _liveClock.elapsedMilliseconds>=_nextServoMs) {
+        await _servoSnapshot();
+        if(!_overviewVisible)return;
+        _liveFailures=0;
+        if(!_online||_positionStale){
+          setState(()=>_positionStale=false);
+          _setConnectivity(true);
+        }
+        return;
+      }
       final live = await widget.state.api.liveSnapshot(host);
       if (!_overviewVisible || !_liveInitialized || _loadingSnapshot) return;
       _livePosition.value = live.position;
@@ -295,6 +333,11 @@ class _ReefDevicePageState extends State<ReefDevicePage>
     try {
       // Do not actuate a different motor if DHCP reassigned the former IP.
       final endpoint = host;
+      if(_isServo){
+        await widget.state.api.servoAction(widget.state.devices[widget.id]!,cmd,angle:angle,seconds:seconds);
+        if(mounted)await _reload(forceZones:true);
+        return;
+      }
       await widget.state.api.assertIdentity(endpoint, widget.id);
       await widget.state.api.action(
         endpoint,
@@ -327,13 +370,13 @@ class _ReefDevicePageState extends State<ReefDevicePage>
   }
 
   bool get _profilesSupported =>
-      widget.demo || widget.state.devices[widget.id]?.profilesSupported == true;
+      widget.demo || _isServo || widget.state.devices[widget.id]?.profilesSupported == true;
 
   Future<void> _openProfiles({bool schedule = false, bool zonePlan = false}) async {
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (_) => ReefProfilesPage(
+        builder: (_) => _isServo ? ServoEditor(api:widget.state.api,device:widget.state.devices[widget.id]!,schedule:schedule) : ReefProfilesPage(
           state: widget.state,
           deviceId: widget.id,
           demoController: widget.demo ? demoController : null,
@@ -358,7 +401,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
       await _openProfiles(zonePlan: true);
       return;
     }
-    if (zones == null) return;
+    if (zones == null || widget.state.devices[widget.id]?.zonesWritable == false) return;
     final z = await Navigator.push<ReefZones>(
       context,
       MaterialPageRoute(builder: (_) => ReefZoneEditor(initial: zones!)),
@@ -414,6 +457,9 @@ class _ReefDevicePageState extends State<ReefDevicePage>
   @override
   Widget build(BuildContext context) {
     final s = status;
+    final servo=_isServo?_servo:null;
+    final pause=s?.mode=='AUTO'||(_isServo&&s?.mode=='MANUAL');
+    final locked=busy||(_isServo&&(_loadingSnapshot||!_online));
     final device = widget.state.devices[widget.id];
     final firmware = _verifiedFirmware ?? device?.firmware ?? '';
     final firmwareTitle = _online && _verifiedFirmware != null
@@ -621,9 +667,11 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                   Text(
                     s == null
                         ? 'Verbinde…'
+                        : servo!=null ? '${servo.profileName} · ${servo.label}'
                         : '${s.mode} · Zone ${s.activeZone + 1} von ${s.zoneCount}',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  if(servo!=null)Text('${servoTime(servo.minute)} · ${servo.pwm==0?"PWM aus":"${servo.pwm} µs"}'),
                   if (s != null && !s.feedback)
                     Text(
                       'Sollwinkel, keine Positionsmessung',
@@ -650,21 +698,21 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                       Expanded(
                         child: FilledButton.icon(
                           onPressed:
-                              busy || inReference || (requiresReference && s?.mode != 'AUTO')
+                              locked || inReference || (requiresReference && s?.mode != 'AUTO')
                                   ? null
                                   : () => _action(
-                                        s?.mode == 'AUTO' ? 'stop' : 'start',
+                                        pause ? 'stop' : 'start',
                                       ),
                           icon: Icon(
-                            s?.mode == 'AUTO' ? Icons.pause : Icons.play_arrow,
+                            pause ? Icons.pause : Icons.play_arrow,
                           ),
-                          label: Text(s?.mode == 'AUTO' ? 'Pause' : 'Start'),
+                          label: Text(pause ? 'Pause' : 'Start'),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: busy ? null : () => _action('off'),
+                          onPressed: locked ? null : () => _action('off'),
                           icon: const Icon(Icons.power_settings_new),
                           label: const Text('Motor AUS'),
                         ),
@@ -672,18 +720,36 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                     ],
                   ),
                   const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: busy || s?.mode != 'AUTO'
+                  if(_isServo && s?.mode=='FEED_PAUSE')
+                    OutlinedButton.icon(onPressed:locked?null:()=>_action('start'),icon:const Icon(Icons.play_arrow),
+                      label:const Text('Fütterung beenden'))
+                  else OutlinedButton.icon(
+                    onPressed: locked || s?.mode != 'AUTO'
                         ? null
                         : () => _action('feed', seconds: 120),
                     icon: const Icon(Icons.set_meal),
                     label: const Text('Fütterungspause · 2 min'),
                   ),
+                  if(_isServo && s?.mode=='AUTO')
+                    TextButton(onPressed:locked?null:()=>_action('feed',seconds:300),child:const Text('5 Minuten pausieren')),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 10),
+          if(servo!=null)
+            Card(child:Column(children:[
+              ListTile(leading:const Icon(Icons.tune),title:Text('Profil ${servo.profileName}'),
+                subtitle:Text('${zones!.left.round()}° bis ${zones!.right.round()}° · ${zones!.speeds.first.toStringAsFixed(1)} °/s · ${zones!.count-1} Haltepunkte'),
+                trailing:const Icon(Icons.chevron_right),onTap:locked?null:_openProfiles),
+              const Divider(height:1),
+              ListTile(leading:const Icon(Icons.schedule),title:const Text('Zeitplan'),
+                subtitle:Text(servo.config[0]==1?
+                  'Tag ab ${servoTime(servo.config[1])} · Nacht ab ${servoTime(servo.config[2])}':
+                  'Festes Profil · ${servo.config[3]==0?"Tag":"Nacht"}'),
+                trailing:const Icon(Icons.chevron_right),onTap:locked?null:()=>_openProfiles(schedule:true)),
+            ]))
+          else if(!_isServo && device?.zonesWritable!=false)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -710,7 +776,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
               ),
             ),
           ),
-          if (_profilesSupported) ...[
+          if (_profilesSupported && !_isServo) ...[
             const SizedBox(height: 10),
             Card(
               child: ListTile(
@@ -755,7 +821,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                     textAlign: TextAlign.center,
                   ),
                   OutlinedButton(
-                    onPressed: busy || inReference || requiresReference
+                    onPressed: locked || inReference || requiresReference
                         ? null
                         : () => _action('manual', angle: manualTarget),
                     child: const Text('Position anfahren'),

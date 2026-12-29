@@ -361,7 +361,7 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
         setState(() => error =
           'Diese Dreheinheit ist im Heim-WLAN noch nicht auffindbar. '
           'Bitte Smartphone ins gleiche WLAN verbinden, ggf. erneut suchen. '
-          'Der alte Geräte-AP bleibt nach Neustart für 10 Minuten verfügbar.');
+          'Falls nötig, Gerät neu starten und das Einrichtungs-WLAN erneut prüfen.');
       }
     } catch (e) {
       if (mounted) setState(() => error = 'Heimnetzsuche fehlgeschlagen: $e');
@@ -470,10 +470,9 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
           const Divider(height: 32),
           Text('Neue Dreheinheit einrichten', style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
-          const Text('Die neue Einheit stellt ihr eigenes WLAN „ReefSweep-…“ '
-            'bereit. Bei nicht abgeschlossener Einrichtung bleibt der AP '
-            'erreichbar. Das Smartphone muss einmal damit verbunden werden; '
-            'die IP-Adresse wird automatisch verwendet.'),
+          const Text('Wähle „ReefSweep-…“ für den Stepper oder „ReefSweep-Servo-…“ '
+            'für den Servo. Das Smartphone verbindet sich zur Einrichtung mit '
+            'diesem Geräte-WLAN. Die IP-Adresse übernimmt die App.'),
           const SizedBox(height: 12),
           FilledButton.icon(onPressed: busy ? null : _connectNew, icon: Icon(Icons.add_link),
             label: const Text('Neue Einheit ins Heim-WLAN einlernen')),
