@@ -54,10 +54,10 @@ home screen only if there are **no saved units**.
 From `C:/GIT_JB/ReefSweep` after applying the earlier OTA update:
 
 ```sh
-cd /c/GIT_JB/ReefSweep
+cd /c/ReefSweep/ReefSweep-App
 git apply --check ~/Downloads/ReefSweep_OTA_Motoroff_Demo_Update.patch
 git apply ~/Downloads/ReefSweep_OTA_Motoroff_Demo_Update.patch
-cd apps/reefsweep_flutter
+cd /c/ReefSweep/ReefSweep-App
 flutter pub get
 flutter analyze
 flutter test

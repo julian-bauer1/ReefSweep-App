@@ -20,7 +20,7 @@
 From the project root:
 
 ```bash
-cd /c/GIT_JB/ReefSweep/apps/reefsweep_flutter
+cd /c/ReefSweep/ReefSweep-App
 python scripts/repair_android.py
 ```
 
@@ -67,8 +67,8 @@ folder and Flutter `.metadata` to the repository. The machine-specific
 `android/local.properties` and build caches stay ignored.
 
 ```bash
-cd /c/GIT_JB/ReefSweep
-git add apps/reefsweep_flutter/android apps/reefsweep_flutter/.metadata
+cd /c/ReefSweep/ReefSweep-App
+git add android .metadata
 git status --short
 git commit -m "build(android): check in validated Flutter 3.47 Android scaffold"
 ```

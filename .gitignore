@@ -1,0 +1,34 @@
+build/
+*.pyc
+__pycache__/
+.vscode/.browse.c_cpp.db*
+.DS_Store
+dist/
+
+# Keep device and developer credentials out of Git
+.env
+.env.*
+!.env.example
+secrets/
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Flutter and Android local toolchain output (source remains trackable)
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.gradle/
+.idea/
+*.iml
+.android_backups/
+.android_staging/
+android/local.properties
+android/key.properties
+*.jks
+*.keystore
+/logs/
+*.apk
+*.aab

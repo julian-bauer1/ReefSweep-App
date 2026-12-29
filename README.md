@@ -1,11 +1,33 @@
+# ReefSweep-App
+
+Eigenständiges Flutter-Projekt für Android · Version 0.2.16+26
+
+Der Tag `baseline/app` markiert den unveränderten Inhalt von
+[apps/reefsweep_flutter](https://github.com/julian-bauer1/ReefSweep/tree/47cc9fa45e2239db0f5f1eb6665f2edc65ab2bee/apps/reefsweep_flutter) im Stepper-Commit `47cc9fa`.
+Die acht übernommenen Commits haben durch den Verzeichniswechsel neue Git-IDs.
+Die App enthält das lokale Android-Plugin `scripts/reef_setup`. Die Android-ID
+bleibt `io.reefsweep.reefsweep`. Die Servo-Erweiterungen folgen separat.
+
+## Schnellstart in Git Bash
+
+Im Stammverzeichnis dieses Repos mit Flutter und Android SDK ausführen.
+
+```bash
+flutter pub get && flutter analyze && flutter test && flutter build apk --debug
+```
+
+Die Android-Projektdateien sind bereits enthalten. Zur Fehlerdiagnose dient
+[die Android-Build-Anleitung](ANDROID_BUILD_RECOVERY.md). Die folgenden
+Entwicklungsnotizen beschreiben auch frühere App- und Firmwarestände.
+
 ## Einheitliches App-Theme (0.2.1+11)
 
 Der Schalter **Einstellungen → Dunkles Design** ändert die Darstellung
 sofort auf allen Seiten. Die Auswahl ist lokal persistent.
 Profile, 24-Stunden-Uhr und Profileditor nutzen jetzt das globale Theme.
-Firmware unverändert. Siehe `../../README_THEME_024.md`.
+Firmware unverändert. Siehe [README_THEME_024.md](https://github.com/julian-bauer1/ReefSweep/blob/47cc9fa45e2239db0f5f1eb6665f2edc65ab2bee/README_THEME_024.md).
 
-# ReefSweep Flutter (Android first, iOS later)
+## Flutter und Android
 
 **A real Flutter app, not a browser wrapper or WebView.** Independent home screen,
 local DNS-SD discovery `_reefsweep._tcp`, persistent device list by stable device ID,
@@ -24,9 +46,7 @@ Dedicated demo mode is clearly marked; it never sends motor commands.
 ## Bootstrap once, on Windows Git Bash or PowerShell
 
 ```bash
-cd apps/reefsweep_flutter
-flutter create --platforms=android --org io.reefsweep .
-python scripts/configure_platforms.py
+cd /c/ReefSweep/ReefSweep-App
 flutter pub get
 flutter analyze
 flutter test
@@ -62,7 +82,7 @@ For Android Play Store later: configure upload signing / app id, use
 - No data leaves your LAN by design, except external dependency downloads by
   the developer toolchain and optional store distribution.
 
-Read `../../docs/APP_PLAN.md` for the release roadmap.
+Read [docs/APP_PLAN.md](https://github.com/julian-bauer1/ReefSweep/blob/47cc9fa45e2239db0f5f1eb6665f2edc65ab2bee/docs/APP_PLAN.md) for the release roadmap.
 
 ## Flutter 3.47+ bootstrap note
 
@@ -91,7 +111,7 @@ flutter build apk --debug
 ```
 
 This repair workflow is covered by Python host tests. Actual application build
-and test evidence for this snapshot is in `../../docs/TEST_REPORT_PROFILES_023.md`.
+and test evidence for this snapshot is in [docs/TEST_REPORT_PROFILES_023.md](https://github.com/julian-bauer1/ReefSweep/blob/47cc9fa45e2239db0f5f1eb6665f2edc65ab2bee/docs/TEST_REPORT_PROFILES_023.md).
 
 ## Current live telemetry (v0.2.0+10)
 
@@ -101,7 +121,7 @@ and zones refresh on open, after user actions, on a changed profile revision,
 and by explicit request. A failed revision refresh is retried without losing
 the pending change token.
 The UI animates the **commanded** angle only; no physical servo position
-feedback is implied. See `../../docs/PERFORMANCE_AND_POLLING_022.md`.
+feedback is implied. See [docs/PERFORMANCE_AND_POLLING_022.md](https://github.com/julian-bauer1/ReefSweep/blob/47cc9fa45e2239db0f5f1eb6665f2edc65ab2bee/docs/PERFORMANCE_AND_POLLING_022.md).
 
 Run `flutter analyze && flutter test && flutter build apk --debug` on Windows.
 The package includes the complete sources. Flutter 3.47.5 / Dart 3.13.4 were
