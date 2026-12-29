@@ -6,6 +6,7 @@ class DriveCurrentPanel extends StatefulWidget {
   final bool editable;
   final bool busy;
   final bool hardstop;
+  final int maxMa;
   final Future<void> Function(int, int) onSave;
 
   const DriveCurrentPanel({
@@ -15,6 +16,7 @@ class DriveCurrentPanel extends StatefulWidget {
     required this.editable,
     required this.busy,
     this.hardstop = false,
+    this.maxMa = 400,
     required this.onSave,
   });
 
@@ -37,6 +39,7 @@ class _DriveCurrentPanelState extends State<DriveCurrentPanel> {
           title: const Text('Fahrstrom erhöhen?'),
           content: SingleChildScrollView(child: Text(
             'Automatik $a mA · Manuell $m mA\n\n'
+            '${a > 400 || m > 400 ? "800 mA RMS entsprechen ca. 1,13 A Spitze. Eine Angabe von 0,8 A allein reicht dafür nicht aus. Nur mit bestätigter RMS-Freigabe erhöhen.\n\n" : ""}'
             'Nur bei bestätigten R110-Messwiderständen und für den Motor '
             'zulässigem Strom erhöhen. Motor und Treiber können heißer werden. '
             'Kühlung und Temperatur im beaufsichtigten Test prüfen.',
@@ -58,7 +61,7 @@ class _DriveCurrentPanelState extends State<DriveCurrentPanel> {
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
         items: [
-          for (final ma in const [250, 300, 350, 400])
+          for (int ma = 250; ma <= widget.maxMa; ma += 50)
             DropdownMenuItem(value: ma, child: Text('$ma mA')),
         ],
         onChanged: enabled ? (v) {
@@ -97,11 +100,27 @@ String formatLastFault(Map<String, dynamic> f) {
     5 => 'Suchweg ausgeschöpft. Kein gültiger Anschlag erkannt.',
     _ => f['cause'] == 'CURRENT_SWITCH_FAILED' ? 'Stromumschaltung fehlgeschlagen.' : '',
   };
+  final detail = switch (f['detail']) {
+    1 => 'UART-Zeitbudget überschritten.',
+    2 => 'UART-Daten oder Senden fehlerhaft.',
+    3 => 'UART-Antwort unvollständig.',
+    4 => 'UART-Synchronisation fehlt.',
+    5 => 'Mehrere UART-Zugriffe in Folge instabil.',
+    6 => 'Treiber meldet einen Fehler.',
+    8 => 'Zu viele UART-Restdaten.',
+    9 => 'UART-Sendung unvollständig.',
+    10 => 'UART-Prüfsumme falsch.',
+    11 => 'UART-Sendezeit überschritten.',
+    _ => '',
+  };
   return [
     'Letzter Abbruch · $time nach Neustart',
     '${f['type']}${ref ? " · Lauf ${f['run']}" : ""} · ${f['phase']}',
     '${f['cause']} · Trip ${f['trip']}',
     if (hint.isNotEmpty) hint,
+    if (detail.isNotEmpty) detail,
+    if (f['failed_tx_us'] is int && f['failed_tx_us'] > 0)
+      'Register ${f['err_reg']} · längste Sendezeit im Fehlzugriff ${f['failed_tx_us']} µs',
     if (ref) '${f['pulses']} Pulse · ${f['sg_n']} gültige SG-Werte',
     if (f['sg_n'] > 0) 'SG min. ${f['min_sg']} · zuletzt ${f['last_sg']} · Lücke ${f['gap_steps']} Pulse',
     'UART ${ref ? "im Lauf" : "seit Konfiguration"} · ${f['timeout']} Timeouts · ${f['failed']} fehlgeschlagen',

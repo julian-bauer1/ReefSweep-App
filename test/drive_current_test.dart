@@ -17,6 +17,30 @@ void main() {
     expect(text, contains('Kein gültiger Anschlag'));
   });
 
+  testWidgets('800 mA requires explicit RMS confirmation', (tester) async {
+    final writes = <String>[];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body:
+      SingleChildScrollView(child: DriveCurrentPanel(
+        maxMa: 800, automatic: 400, manual: 250, editable: true, busy: false,
+        onSave: (a, m) async { writes.add('$a/$m'); },
+      )),
+    )));
+    final field = find.byType(DropdownButtonFormField<int>).first;
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -420));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('800 mA').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fahrströme speichern'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1,13 A Spitze'), findsOneWidget);
+    expect(writes, isEmpty);
+    await tester.tap(find.text('Werte speichern'));
+    await tester.pumpAndSettle();
+    expect(writes, ['800/250']);
+  });
+
   testWidgets('drive current requires stop and explicit confirmation', (tester) async {
     final writes = <String>[];
     Widget view(bool idle) => MaterialApp(home: Scaffold(body:
@@ -31,6 +55,7 @@ void main() {
     await tester.pumpWidget(view(true));
     await tester.tap(fields.first);
     await tester.pumpAndSettle();
+    expect(find.text('800 mA'), findsNothing);
     await tester.tap(find.text('300 mA').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fahrströme speichern'));

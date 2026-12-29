@@ -549,7 +549,9 @@ class _ReefDevicePageState extends State<ReefDevicePage>
           if (!widget.demo)
             Text(firmware.isEmpty ? 'Firmware unbekannt' : '$firmwareTitle: $firmware'),
           if (!widget.demo && referenceRequired && s?.fault == true)
-            const Text('Motorfehler · Letzten Fehler unter Geräteinstellungen → Debug prüfen.'),
+            Text(s?.driverState == 'UART_HEALTH'
+                ? 'Motor abgeschaltet. UART-Prüfung des Treibers fehlgeschlagen. Details unter Geräteinstellungen → Debug.'
+                : 'Motorfehler · Letzten Fehler unter Geräteinstellungen → Debug prüfen.'),
           if (inReference)
             const Text('Referenzfahrt aktiv · Die Achse verlässt den Profilbereich.')
           else if ((_due ?? -1) >= 0 && s?.referenced == true)

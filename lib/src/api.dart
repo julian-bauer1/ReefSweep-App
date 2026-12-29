@@ -76,7 +76,22 @@ class ReefApi {
   }) =>
       _onHost(
         host,
-        () => _parse(_client.get(url(host, endpoint)), timeout: timeout),
+        () async {
+          final uri = url(host, endpoint);
+          final retryable = const {'device', 'service', 'status'}.contains(endpoint);
+          for (int attempt = 0; ; attempt++) {
+            try {
+              return await _parse(_client.get(uri, headers: retryable
+                  ? const {'Connection': 'close'} : null), timeout: timeout);
+            } on http.ClientException catch (error) {
+              if (!retryable || !error.message.toLowerCase().contains('connection closed')) rethrow;
+              if (attempt != 0) {
+                throw const ReefApiException('Verbindung zur Dreheinheit abgebrochen.');
+              }
+              await Future<void>.delayed(const Duration(milliseconds: 250));
+            }
+          }
+        },
       );
   Future<Map<String, dynamic>> post(
     String host,

@@ -6,6 +6,30 @@ import 'package:reefsweep/src/api.dart';
 import 'package:reefsweep/src/models.dart';
 
 void main() {
+  test('retry only status GETs after early HTTP close, never a motor POST', () async {
+    final calls = <String>[];
+    final api = ReefApi(MockClient((request) async {
+      calls.add(request.method);
+      if (calls.length == 2) {
+        expect(request.headers['Connection'], 'close');
+        return http.Response('{"ok":true,"device_id":"test"}', 200);
+      }
+      throw http.ClientException('Connection closed before full header was received', request.url);
+    }));
+    expect((await api.service('test'))['device_id'], 'test');
+    await expectLater(api.serviceCommand('test', 'hardstop'), throwsA(isA<http.ClientException>()));
+    await expectLater(api.get('test', 'device'), throwsA(isA<ReefApiException>()));
+    expect(calls, ['GET','GET','POST','GET','GET']);
+    api.close();
+  });
+  test('driver fault remains distinct from missing reference', () {
+    final state = ReefStatus.fromJson({'ok':true, 'position_deg':90,
+      'motor_referenced':false, 'motor_fault':true, 'driver_state':'UART_HEALTH'});
+    expect(state.driverState, 'UART_HEALTH');
+    expect(state.fault, isTrue);
+    expect(state.referenced, isFalse);
+  });
+
   test('live endpoint transfers only a finite commanded angle', () async {
     final paths = <String>[];
     final api = ReefApi(MockClient((request) async {

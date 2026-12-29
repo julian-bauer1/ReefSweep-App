@@ -201,6 +201,7 @@ class ReefStatus {
   final bool connected;
   final bool armed;
   final bool fault;
+  final String? driverState;
   final int activeZone;
   final int zoneCount;
   final int freeHeap;
@@ -215,6 +216,7 @@ class ReefStatus {
     required this.connected,
     required this.armed,
     required this.fault,
+    this.driverState,
     required this.activeZone,
     required this.zoneCount,
     required this.freeHeap,
@@ -235,6 +237,7 @@ class ReefStatus {
       connected: j['sta_connected'] == true,
       armed: j['armed'] == true,
       fault: j['motor_fault'] == true,
+      driverState: j['driver_state'] as String?,
       activeZone: (j['zone_index'] as num?)?.toInt() ?? -1,
       zoneCount: (j['zone_count'] as num?)?.toInt() ?? 1,
       freeHeap: (j['free_heap'] as num?)?.toInt() ?? 0,
