@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'handle_drag.dart';
 
 const zoneColors = <Color>[
   Color(0xff1fbbaa),
@@ -18,7 +19,10 @@ const zoneColors = <Color>[
 class ReefArc extends StatelessWidget {
   final ReefZones? zones;
   final double position;
-  const ReefArc({super.key, required this.zones, required this.position});
+  final String positionLabel;
+  final bool showMarker;
+  const ReefArc({super.key, required this.zones, required this.position,
+    this.showMarker = true, this.positionLabel = 'Sollposition'});
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +36,7 @@ class ReefArc extends StatelessWidget {
         painter: _ArcPainter(
           zones,
           position,
+          showMarker,
           Theme.of(context).colorScheme.onSurfaceVariant,
           Theme.of(context).colorScheme.surfaceContainerHighest,
           Theme.of(context).colorScheme.surface,
@@ -46,7 +51,7 @@ class ReefArc extends StatelessWidget {
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               Text(
-                'Sollposition',
+                positionLabel,
                 style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -63,12 +68,14 @@ class ReefArc extends StatelessWidget {
 class _ArcPainter extends CustomPainter {
   final ReefZones? zones;
   final double angle;
+  final bool showMarker;
   final Color labelColor;
   final Color ringColor;
   final Color markerFill;
   _ArcPainter(
     this.zones,
     this.angle,
+    this.showMarker,
     this.labelColor,
     this.ringColor,
     this.markerFill,
@@ -149,6 +156,7 @@ class _ArcPainter extends CustomPainter {
       label.paint(canvas, anchor - Offset(label.width / 2, label.height / 2));
     }
 
+    if (!showMarker) return;
     final marker = point(angle.clamp(low, high).toDouble());
     canvas.drawCircle(marker, 7, Paint()..color = markerFill);
     canvas.drawCircle(
@@ -164,6 +172,7 @@ class _ArcPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ArcPainter old) =>
       old.angle != angle ||
+      old.showMarker != showMarker ||
       old.zones != zones ||
       old.labelColor != labelColor ||
       old.ringColor != ringColor ||
@@ -191,6 +200,7 @@ class ReefArcEditor extends StatefulWidget {
   final ReefZones zones;
   final double position;
   final List<double> handles;
+  final bool showSpan;
   final void Function(int index, double angle) onHandleChanged;
   const ReefArcEditor({
     super.key,
@@ -198,6 +208,7 @@ class ReefArcEditor extends StatefulWidget {
     required this.position,
     required this.handles,
     required this.onHandleChanged,
+    this.showSpan = false,
   });
 
   @override
@@ -278,13 +289,13 @@ class _ReefArcEditorState extends State<ReefArcEditor> {
     return degrees;
   }
 
-  void _select(Offset position, Size size) {
-    final next = _nearestHandle(position, size);
-    if (_activeHandle != next) setState(() => _activeHandle = next);
-  }
+  Offset _grabOffset = Offset.zero;
 
-  void _end() {
-    if (_activeHandle != null) setState(() => _activeHandle = null);
+  String _label(int index) {
+    if (widget.handles.length == 1) return 'Ziel';
+    if (index == 0) return 'Links';
+    if (index == widget.handles.length - 1) return 'Rechts';
+    return 'Punkt $index';
   }
 
   @override
@@ -294,21 +305,33 @@ class _ReefArcEditorState extends State<ReefArcEditor> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final size = Size(constraints.maxWidth, constraints.maxHeight);
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onPanDown: (details) => _select(details.localPosition, size),
-            onPanStart: (details) => _select(details.localPosition, size),
-            onPanUpdate: (details) {
-              final index = _activeHandle;
-              if (index == null) return;
-              widget.onHandleChanged(index, _angleAt(details.localPosition, size));
+          final index = _activeHandle;
+          final editing = index != null && index < widget.handles.length;
+          return HandleDrag(
+            hit: (position) => _nearestHandle(position, size),
+            onStart: (handle, position) {
+              _grabOffset = _point(widget.handles[handle], size, handleIndex: handle) - position;
+              setState(() => _activeHandle = handle);
             },
-            onPanEnd: (_) => _end(),
-            onPanCancel: _end,
+            onMove: (position) {
+              final handle = _activeHandle;
+              if (handle == null || handle >= widget.handles.length) return;
+              final point = position + _grabOffset;
+              if ((point - _center(size)).distance < _radius(size) * .22) return;
+              widget.onHandleChanged(handle, _angleAt(point, size));
+            },
+            onEnd: () => setState(() => _activeHandle = null),
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ReefArc(zones: widget.zones, position: widget.position),
+                ReefArc(
+                  zones: widget.zones,
+                  showMarker: !widget.showSpan && !editing,
+                  position: editing ? widget.handles[index] : widget.showSpan
+                      ? widget.zones.right - widget.zones.left : widget.position,
+                  positionLabel: editing ? _label(index) : widget.showSpan
+                      ? 'Schwenkbereich' : widget.handles.length == 1 ? 'Ziel' : 'Sollposition',
+                ),
                 IgnorePointer(
                   child: CustomPaint(
                     painter: _ArcHandlePainter(
@@ -364,7 +387,10 @@ class _ArcHandlePainter extends CustomPainter {
     for (var i = 0; i < handles.length; i++) {
       final active = i == activeHandle;
       final p = point(handles[i], i);
-      canvas.drawCircle(p, active ? 14 : 11, Paint()..color = scheme.surface);
+      if (active) {
+        canvas.drawCircle(p, 25, Paint()..color = scheme.primary.withValues(alpha: .25));
+      }
+      canvas.drawCircle(p, active ? 15 : 11, Paint()..color = scheme.surface);
       canvas.drawCircle(
         p,
         active ? 8 : 6,
@@ -372,7 +398,7 @@ class _ArcHandlePainter extends CustomPainter {
       );
       canvas.drawCircle(
         p,
-        active ? 14 : 11,
+        active ? 15 : 11,
         Paint()
           ..color = scheme.outline.withValues(alpha: .75)
           ..style = PaintingStyle.stroke

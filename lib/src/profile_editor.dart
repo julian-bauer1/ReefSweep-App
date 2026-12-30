@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'app_theme.dart';
 
 import 'models.dart';
+import 'day_night.dart';
+import 'arc.dart' show zoneColors;
 import 'profiles_models.dart';
 import 'profile_symbols.dart';
 
@@ -17,10 +19,11 @@ const reefProfileColors = <Color>[
 
 class ReefProfileEditor extends StatefulWidget {
   final ReefRotationProfile initial;
+  final bool compact;
   final bool allowRemoval;
   final bool allowSymbols;
   const ReefProfileEditor(
-      {super.key, required this.initial, this.allowRemoval = false, this.allowSymbols = true});
+      {super.key, required this.initial, this.compact = false, this.allowRemoval = false, this.allowSymbols = true});
   @override
   State<ReefProfileEditor> createState() => _ReefProfileEditorState();
 }
@@ -46,7 +49,8 @@ class _ReefProfileEditorState extends State<ReefProfileEditor> {
       text: '${i < _profile.zones.count ? _profile.zones.speeds[i] : 12.0}',
     ));
     _zonePauses = List.generate(5, (i) => TextEditingController(
-      text: '${i < _profile.zones.pauses.length ? _profile.zones.pauses[i] : 0}',
+      text: i >= _profile.zones.pauses.length ? '0' : widget.compact
+          ? '${_profile.zones.pauses[i] / 1000}' : '${_profile.zones.pauses[i]}',
     ));
   }
 
@@ -72,12 +76,13 @@ class _ReefProfileEditorState extends State<ReefProfileEditor> {
     final z = result.zones;
     return result.copyWith(zones: ReefZones(left: z.left, right: z.right,
       count: z.count, boundaries: z.boundaries, speeds: z.speeds,
-      pauses: List.generate(z.count - 1, (i) => int.tryParse(_zonePauses[i].text.trim()) ?? -1),
+      pauses: List.generate(z.count - 1, (i) => widget.compact
+          ? _secondsToMs(_zonePauses[i].text) : int.tryParse(_zonePauses[i].text.trim()) ?? -1),
       minSafety: z.minSafety, maxSafety: z.maxSafety));
   }
   int _secondsToMs(String value) {
     final n = double.tryParse(value.replaceAll(',', '.'));
-    return n == null || !n.isFinite || n < 0 ? -1 : (n * 1000).round();
+    return n == null || !n.isFinite || n < 0 || n > 120 ? -1 : (n * 1000).round();
   }
 
   void _changed() => setState(() {
@@ -129,8 +134,54 @@ class _ReefProfileEditorState extends State<ReefProfileEditor> {
     Navigator.pop(context, candidate);
   }
 
+  Widget _compactEditor() {
+    final z = _profile.zones;
+    final edges = [z.left, ...z.boundaries, z.right];
+    final active = _profile.enabledZones;
+    final title = periodName(_profile.id);
+    Widget field(String key, String label, String unit, TextEditingController c) =>
+        TextField(key: ValueKey(key), controller: c,
+          decoration: InputDecoration(labelText: label, suffixText: unit),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => _changed());
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(padding: ReefUi.pagePadding, children: [
+        Text('${_profile.name} · ${active.length} von ${z.count} Abschnitten aktiv'),
+        const Text('0 s am Punkt bedeutet weiterfahren.'),
+        if (active.length < z.count)
+          TextButton(onPressed: () => _setRange(0, z.count - 1),
+              child: const Text('Alle Abschnitte aktivieren')),
+        for (var i = 0; i < z.count; i++) ...[
+          const SizedBox(height: 12),
+          Card(child: Padding(padding: ReefUi.cardInsets, child: Column(children: [
+            SwitchListTile(contentPadding: EdgeInsets.zero,
+              title: Row(children: [
+                Icon(Icons.circle, size: 12, color: zoneColors[i]),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${edges[i]}° bis ${edges[i+1]}°')),
+              ]),
+              value: active.contains(i), onChanged: (_) => _zoneTap(i)),
+            if (active.contains(i)) ...[
+              field('speed-$i', 'Tempo', '°/s', _zoneSpeeds[i]),
+              if (i < active.last) ...[
+                const SizedBox(height: 12),
+                field('stop-$i', 'Pause bei ${edges[i+1]}°', 's', _zonePauses[i]),
+              ],
+            ],
+          ]))),
+        ],
+        const SizedBox(height: 12),
+        field('end-pause', 'Pause an beiden Enden', 's', _dwell),
+        const SizedBox(height: 12),
+        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        FilledButton(onPressed: _save, child: Text('$title speichern')),
+      ]));
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) return _compactEditor();
     final color = reefProfileColors[_profile.id - 1];
     final active = _profile.enabledZones;
     return Scaffold(

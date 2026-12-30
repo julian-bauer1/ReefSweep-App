@@ -252,6 +252,40 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(controller.posts, isEmpty);
   });
+  testWidgets('manual drag is local until the user confirms the new target',
+      (tester) async {
+    PackageInfo.setMockInitialValues(
+        appName: 'ReefSweep',
+        packageName: 'io.reefsweep.reefsweep',
+        version: '0.3.1',
+        buildNumber: '28',
+        buildSignature: '');
+    final app = ReefAppState(controller.api, MemoryStore());
+    app.devices[device.id] = device;
+    await tester.pumpWidget(
+        MaterialApp(home: ReefDevicePage(state: app, id: device.id)));
+    await tester.pumpAndSettle();
+    final arc = find.byKey(const Key('manual-angle'));
+    await tester.scrollUntilVisible(arc, 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(arc);
+    await tester.dragFrom(rect.topCenter + Offset(0, rect.height * .18),
+        const Offset(45, 28));
+    await tester.pumpAndSettle();
+    expect(controller.posts, isEmpty);
+    final submit = find.text('Position anfahren');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    final form = controller.posts.single.bodyFields;
+    expect(form['cmd'], 'manual');
+    expect(double.parse(form['angle']!), greaterThan(0));
+    await tester.pumpWidget(const SizedBox());
+    app.dispose();
+  });
+
   testWidgets(
       'existing installation detects servo and routes settings to native service',
       (tester) async {

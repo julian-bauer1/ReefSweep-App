@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'handle_drag.dart';
+import 'models.dart';
+import 'day_night.dart';
 
 import 'app_state.dart';
 import 'app_theme.dart';
@@ -18,6 +20,7 @@ class ReefProfilesPage extends StatefulWidget {
   final ReefAppState state;
   final String deviceId;
   final ReefDemoController? demoController;
+  final bool advanced;
   final bool showSchedule;
   final bool showZonePlan;
   const ReefProfilesPage({
@@ -25,6 +28,7 @@ class ReefProfilesPage extends StatefulWidget {
     required this.state,
     required this.deviceId,
     this.demoController,
+    this.advanced = false,
     this.showSchedule = false,
     this.showZonePlan = false,
   });
@@ -154,12 +158,25 @@ class _ReefProfilesPageState extends State<ReefProfilesPage> {
     }
   }
 
+  bool get _compact => !widget.advanced && !widget.showSchedule &&
+      widget.demoController == null && _snapshot?.zonePlan != null &&
+      widget.state.devices[widget.deviceId]?.motorKind == ReefMotorKind.stepper;
+
+  Future<void> _advanced({bool schedule = false}) async {
+    await Navigator.push<void>(context, MaterialPageRoute(
+      builder: (_) => ReefProfilesPage(state: widget.state,
+        deviceId: widget.deviceId, advanced: true, showSchedule: schedule)));
+    if (!mounted) return;
+    _notice = null;
+    await _load();
+  }
+
   Future<void> _editSharedPlan() async {
     final snapshot = _snapshot;
     if (snapshot == null || snapshot.zonePlan == null || _busy) return;
     final result = await Navigator.push<ReefZonePlan>(context,
       MaterialPageRoute(builder: (_) => ReefSharedZoneEditor(
-        initial: snapshot.zonePlan!, profiles: snapshot.profiles)));
+        compact: _compact, initial: snapshot.zonePlan!, profiles: snapshot.profiles)));
     if (!mounted || result == null) return;
     await _write(() async {
       if (widget.demoController != null) {
@@ -178,11 +195,16 @@ class _ReefProfilesPageState extends State<ReefProfilesPage> {
     }
     var initial = slot;
     if (!slot.configured) {
-      final source = snapshot.profile(snapshot.selectedProfile) ??
-          snapshot.profiles.firstWhere((p) => p.configured);
+      final selected = snapshot.profile(snapshot.selectedProfile);
+      final source = selected != null && selected.configured ? selected :
+          snapshot.profiles.where((p) => p.configured).firstOrNull;
+      if (source == null) {
+        setState(() => _error = 'Es fehlt ein gültiges Ausgangsprofil.');
+        return;
+      }
       initial = source.copyWith(
         id: slot.id,
-        name: 'Profil ${slot.id}',
+        name: _compact ? periodName(slot.id) : 'Profil ${slot.id}',
         iconId: slot.iconId,
         configured: true,
         reviewRequired: false,
@@ -193,6 +215,7 @@ class _ReefProfilesPageState extends State<ReefProfilesPage> {
       MaterialPageRoute(
           builder: (_) => ReefProfileEditor(
               initial: initial,
+              compact: _compact && !slot.reviewRequired,
               allowSymbols: snapshot.supportsSymbols,
               allowRemoval: slot.configured &&
                   snapshot.profiles.where((p) => p.configured).length > 1)),
@@ -605,44 +628,18 @@ class _ReefProfilesPageState extends State<ReefProfilesPage> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final size = Size(constraints.maxWidth, constraints.maxHeight);
-            return GestureDetector(
+            return HandleDrag(
               key: const Key('schedule-clock-editor'),
-              dragStartBehavior: DragStartBehavior.down,
+              hit: (point) => _busy ? null : _nearestScheduleBoundary(schedule, point, size),
+              onStart: (minute, _) => setState(() => _dragBoundaryMinute = minute),
+              onMove: (point) {
+                final current = _dragBoundaryMinute;
+                if (current == null || _busy) return;
+                _moveScheduleBoundary(current, _clockMinute(point, size, snap: true));
+              },
+              onEnd: () => setState(() => _dragBoundaryMinute = null),
+              child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onPanDown: _busy
-                  ? null
-                  : (details) {
-                      final boundary = _nearestScheduleBoundary(
-                        schedule,
-                        details.localPosition,
-                        size,
-                      );
-                      if (boundary != null) setState(() => _dragBoundaryMinute = boundary);
-                    },
-              onPanStart: _busy
-                  ? null
-                  : (details) {
-                      final boundary = _dragBoundaryMinute ?? _nearestScheduleBoundary(
-                        schedule,
-                        details.localPosition,
-                        size,
-                      );
-                      if (boundary != null && boundary != _dragBoundaryMinute) {
-                        setState(() => _dragBoundaryMinute = boundary);
-                      }
-                    },
-              onPanUpdate: _busy
-                  ? null
-                  : (details) {
-                      final current = _dragBoundaryMinute;
-                      if (current == null) return;
-                      _moveScheduleBoundary(
-                        current,
-                        _clockMinute(details.localPosition, size, snap: true),
-                      );
-                    },
-              onPanEnd: (_) => setState(() => _dragBoundaryMinute = null),
-              onPanCancel: () => setState(() => _dragBoundaryMinute = null),
               onTapUp: _busy
                   ? null
                   : (details) {
@@ -701,7 +698,7 @@ class _ReefProfilesPageState extends State<ReefProfilesPage> {
                   ),
                 ),
               ),
-            );
+            ));
           },
         ),
       );
@@ -898,7 +895,7 @@ class _ReefProfilesPageState extends State<ReefProfilesPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
             appBar: AppBar(
-              title: Text(_tab == 0 ? 'Profile' : 'Zeitplan'),
+              title: Text(_compact ? 'Tag & Nacht' : _tab == 0 ? 'Profile' : 'Zeitplan'),
               actions: [
                 IconButton(
                   tooltip: 'Profile aktualisieren',
@@ -955,14 +952,22 @@ class _ReefProfilesPageState extends State<ReefProfilesPage> {
                         'Profilwechsel vorgemerkt. '
                         'Er wird bei Rückkehr in den Automatikbetrieb umgesetzt.',
                       ),
-                    if (_snapshot != null)
+                    if (_compact)
+                      DayNightPanel(data: _snapshot!, busy: _busy, edit: _edit,
+                        editPoints: _editSharedPlan, advanced: _advanced, select: _select,
+                        advancedSchedule: () => _advanced(schedule: true),
+                        schedule: (value) {
+                          _draft = value;
+                          unawaited(_saveSchedule());
+                        })
+                    else if (_snapshot != null)
                       ...(_tab == 0 ? _profilesBody() : _scheduleBody()),
                     const SizedBox(height: 24),
                   ],
                 ),
               ),
             ),
-            bottomNavigationBar: NavigationBar(
+            bottomNavigationBar: _compact ? null : NavigationBar(
               selectedIndex: _tab,
               onDestinationSelected: (value) => setState(() => _tab = value),
               destinations: const [

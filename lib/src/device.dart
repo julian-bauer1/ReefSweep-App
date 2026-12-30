@@ -471,6 +471,8 @@ class _ReefDevicePageState extends State<ReefDevicePage>
     final profile = widget.demo
         ? demoController.motorKind
         : widget.state.devices[widget.id]?.motorKind ?? ReefMotorKind.unknown;
+    final target = manualTarget.clamp(zones?.minSafety ?? -90, zones?.maxSafety ?? 90).toDouble();
+    final compactStepper = !widget.demo && _profilesSupported && profile == ReefMotorKind.stepper;
     final referenceRequired = widget.demo
         ? demoController.referenceRequired
         : widget.state.devices[widget.id]?.referenceRequired == true;
@@ -749,6 +751,14 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                   'Festes Profil · ${servo.config[3]==0?"Tag":"Nacht"}'),
                 trailing:const Icon(Icons.chevron_right),onTap:locked?null:()=>_openProfiles(schedule:true)),
             ]))
+          else if(compactStepper)
+            Card(child: ListTile(
+              leading: const Icon(Icons.wb_twilight),
+              title: const Text('Tag, Nacht & Zeitplan'),
+              subtitle: const Text('Punkte, Pausen und Tempo je Abschnitt'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: busy ? null : _openProfiles,
+            ))
           else if(!_isServo && device?.zonesWritable!=false)
           Card(
             child: Padding(
@@ -776,7 +786,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
               ),
             ),
           ),
-          if (_profilesSupported && !_isServo) ...[
+          if (_profilesSupported && !_isServo && !compactStepper) ...[
             const SizedBox(height: 10),
             Card(
               child: ListTile(
@@ -802,10 +812,21 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                     'Manuell positionieren',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
+                  if (zones != null && !widget.demo) ...[
+                    ReefArcEditor(
+                      key: const Key('manual-angle'),
+                      zones: zones!,
+                      position: target,
+                      handles: [target],
+                      onHandleChanged: (_, degrees) => setState(() {
+                        manualTarget = ((degrees * 2).round() / 2)
+                            .clamp(zones!.minSafety, zones!.maxSafety).toDouble();
+                      }),
+                    ),
+                    const Text('Zielpunkt ziehen und mit „Position anfahren“ bestätigen.'),
+                  ],
                   Slider(
-                    value: manualTarget
-                        .clamp(zones?.minSafety ?? -90, zones?.maxSafety ?? 90)
-                        .toDouble(),
+                    value: target,
                     min: zones?.minSafety ?? -90,
                     max: zones?.maxSafety ?? 90,
                     divisions:
@@ -813,17 +834,17 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                             .round()
                             .clamp(1, 720)
                             .toInt(),
-                    label: '${manualTarget.toStringAsFixed(1)}°',
+                    label: '${target.toStringAsFixed(1)}°',
                     onChanged: (v) => setState(() => manualTarget = v),
                   ),
                   Text(
-                    '${manualTarget.toStringAsFixed(1)}°',
+                    '${target.toStringAsFixed(1)}°',
                     textAlign: TextAlign.center,
                   ),
                   OutlinedButton(
                     onPressed: locked || inReference || requiresReference
                         ? null
-                        : () => _action('manual', angle: manualTarget),
+                        : () => _action('manual', angle: target),
                     child: const Text('Position anfahren'),
                   ),
                 ],

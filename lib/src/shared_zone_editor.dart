@@ -7,9 +7,10 @@ import 'profiles_models.dart';
 
 /// Only shared geometry and visual zone identity. No global speed setting.
 class ReefSharedZoneEditor extends StatefulWidget {
+  final bool compact;
   final ReefZonePlan initial;
   final List<ReefRotationProfile> profiles;
-  const ReefSharedZoneEditor({super.key, required this.initial, required this.profiles});
+  const ReefSharedZoneEditor({super.key, this.compact = false, required this.initial, required this.profiles});
   @override
   State<ReefSharedZoneEditor> createState() => _ReefSharedZoneEditorState();
 }
@@ -76,6 +77,21 @@ class _ReefSharedZoneEditorState extends State<ReefSharedZoneEditor> {
     } on FormatException catch (e) { return e.message; }
     return null;
   }
+  // The firmware retains settings by index. Append only at the right edge.
+  void _addPoint() {
+    final plan = _read();
+    final start = plan.boundaries.lastOrNull ?? plan.left;
+    if (plan.right - start < 2) {
+      setState(() => _error = 'Der letzte Abschnitt braucht mindestens 2°. Bitte zuerst vergrößern.');
+      return;
+    }
+    setState(() {
+      _boundaries[_count - 1].text = ((start + plan.right) / 2).toStringAsFixed(1);
+      _count++;
+      _error = null;
+    });
+  }
+
   void _changeCount(int value) => setState(() {
     final l = _number(_left), r = _number(_right);
     _count = value;
@@ -97,12 +113,12 @@ class _ReefSharedZoneEditorState extends State<ReefSharedZoneEditor> {
     final issue = _issue(plan);
     if (issue != null) { setState(() => _error = issue); return; }
     final names = widget.profiles.where((p) => p.configured).map((p) => p.name).join(', ');
-    final confirmed = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+    final confirmed = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(scrollable: true,
       title: const Text('Zonenplan für alle Profile übernehmen?'),
       content: Text('Betroffen: $names.\n\n'
         'Bestehende Geschwindigkeiten, Pausen und Aktivierungen bleiben nach Zonennummer erhalten. '
-        'Bei geaenderten Grenzen wirken diese Werte in den neuen Winkelbereichen. '
-        'Neue Zonen sind inaktiv und haben zunächst 12 °/s; entfernte Zonen entfallen. '
+        'Bei geänderten Grenzen wirken diese Werte in den neuen Winkelbereichen. '
+        'Neue Zonen sind inaktiv und haben zunächst 12 °/s. Entfernte Zonen entfallen. '
         'Ein ausgeschalteter Motor wird dadurch nicht gestartet.'),
       actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Abbrechen')),
         FilledButton(key: const Key('shared-plan-confirm'),
@@ -115,19 +131,23 @@ class _ReefSharedZoneEditorState extends State<ReefSharedZoneEditor> {
     final plan = _read();
     final incomplete = _incomplete;
     final issue = incomplete ? null : _issue(plan);
-    return Scaffold(appBar: AppBar(title: const Text('Gemeinsamer Zonenplan')),
+    return Scaffold(appBar: AppBar(title: Text(widget.compact ? 'Punkte & Grenzen' : 'Gemeinsamer Zonenplan')),
       body: ListView(padding: ReefUi.pagePadding, children: [
-        const Text('Diese Aufteilung gilt für alle vier Profile. '
+        if (widget.compact)
+          const Text('Alle Profile teilen sich diese Punkte. Aktiviere neue Abschnitte danach in Tag und Nacht und stelle das Tempo ein.')
+        else const Text('Diese Aufteilung gilt für alle vier Profile. '
           'Welche Zonen aktiv sind, wie schnell sie durchfahren werden und die Pausen '
           'stellst du im jeweiligen Profil ein.'),
         const SizedBox(height: 16),
         Text('Arbeitsbereich ${plan.minSafety}° bis ${plan.maxSafety}°'),
+        const SizedBox(height: 10),
         IgnorePointer(ignoring: plan.validate()!=null, child: Card(child: Padding(padding: ReefUi.cardInsets,
             child: Column(children: [
               ReefArcEditor(
                 key: const Key('shared-zone-arc-editor'),
                 zones: plan.validate()==null ? plan.preview : widget.initial.preview,
                 position: 0,
+                showSpan: widget.compact,
                 handles: plan.validate()==null ? <double>[plan.left, ...plan.boundaries, plan.right]
                   : [widget.initial.left,...widget.initial.boundaries,widget.initial.right],
                 onHandleChanged: _moveHandle,
@@ -137,7 +157,15 @@ class _ReefSharedZoneEditorState extends State<ReefSharedZoneEditor> {
                 style: Theme.of(context).textTheme.bodySmall),
             ])))),
         const SizedBox(height: 16),
-        DropdownButtonFormField<int>(key: const Key('shared-zone-count'), initialValue: _count,
+        if (widget.compact)
+          Wrap(spacing: 8, children: [
+            FilledButton.tonalIcon(onPressed: _count < 6 && plan.validate() == null ? _addPoint : null,
+              icon: const Icon(Icons.add), label: const Text('Punkt hinzufügen')),
+            if (_count > 1)
+              TextButton(onPressed: () => setState(() { _count--; _error = null; }),
+                child: const Text('Letzten Punkt entfernen')),
+          ])
+        else DropdownButtonFormField<int>(key: const Key('shared-zone-count'), initialValue: _count,
           decoration: const InputDecoration(labelText: 'Anzahl gemeinsamer Zonen'),
           items: List.generate(6, (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1}'))),
           onChanged: (v) { if (v != null) _changeCount(v); }),
@@ -151,7 +179,12 @@ class _ReefSharedZoneEditorState extends State<ReefSharedZoneEditor> {
               _error=null;
             })),
           Expanded(child: _field('Rechte Grenze', _right, 'shared-zone-right'))]),
-        for (var i = 0; i < _count; i++) ...[
+        if (widget.compact) ...[
+          for (var i = 0; i < _count - 1; i++) ...[
+            const SizedBox(height: 12),
+            _field('Punkt ${i + 1}', _boundaries[i], 'shared-zone-boundary-${i + 1}'),
+          ],
+        ] else for (var i = 0; i < _count; i++) ...[
           const SizedBox(height: 16),
           Card(child: Padding(padding: ReefUi.cardInsets, child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -168,9 +201,9 @@ class _ReefSharedZoneEditorState extends State<ReefSharedZoneEditor> {
         if (_error != null || issue != null)
           Text(_error ?? issue!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         FilledButton.icon(key: const Key('shared-plan-save'), onPressed: !incomplete && issue == null ? _save : null,
-          icon: const Icon(Icons.save_outlined), label: const Text('Gemeinsamen Zonenplan speichern')),
+          icon: const Icon(Icons.save_outlined), label: Text(widget.compact ? 'Punkte speichern' : 'Gemeinsamen Zonenplan speichern')),
         const SizedBox(height: 16),
-        const Text('Bei Änderung der Anzahl werden die Grenzen gleichmäßig vorgeschlagen. '
+        if (!widget.compact) const Text('Bei Änderung der Anzahl werden die Grenzen gleichmäßig vorgeschlagen. '
           'Du kannst sie vor dem Speichern anpassen. Die letzte aktive Zone eines Profils darf nicht entfernt werden.'),
       ]));
   }
