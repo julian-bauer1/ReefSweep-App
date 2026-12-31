@@ -1,6 +1,6 @@
 # ReefSweep-App
 
-Eigenständiges Flutter-Projekt für Android · Version 0.3.1+28
+Eigenständiges Flutter-Projekt für Android · Version 0.3.2+29
 
 Der Tag `baseline/app` markiert den unveränderten Inhalt von
 [apps/reefsweep_flutter](https://github.com/julian-bauer1/ReefSweep/tree/47cc9fa45e2239db0f5f1eb6665f2edc65ab2bee/apps/reefsweep_flutter) im Stepper-Commit `47cc9fa`.

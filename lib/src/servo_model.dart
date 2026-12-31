@@ -1,6 +1,6 @@
 import 'models.dart';
 
-/// Firmware 0.2.2, Config::v. Keep slot order, even for inactive stops.
+/// Firmware 0.2.2 / 0.2.3, Config::v. Keep slot order, even for inactive stops.
 class ServoConfig {
   final List<int> values;
   ServoConfig(Iterable<int> source) : values = List<int>.unmodifiable(source) {
@@ -8,6 +8,7 @@ class ServoConfig {
       throw const FormatException('Unbekanntes Servo-Profilformat');
     }
   }
+  static const minPulseUs = 500, maxPulseUs = 2500;
   static const schedule = 0,
       day = 1,
       night = 2,
@@ -69,10 +70,12 @@ class ServoConfig {
         this[day] == this[night]) {
       return 'Tag und Nacht brauchen unterschiedliche Startzeiten.';
     }
-    if (!within(low, 1000, 1450) ||
+    if (!within(low, minPulseUs, 1450) ||
         !within(center, 1100, 1900) ||
-        !within(high, 1550, 2000) ||
-        this[low] + 50 > this[center] ||
+        !within(high, 1550, maxPulseUs)) {
+      return 'PWM-Grenzen oder Mitte außerhalb des zulässigen Bereichs.';
+    }
+    if (this[low] + 50 > this[center] ||
         this[center] + 50 > this[high]) {
       return 'PWM-Mitte muss mindestens 50 µs Abstand zu beiden Grenzen haben.';
     }
@@ -144,7 +147,7 @@ class ServoSnapshot {
         integer('id', 0, 0xffffffff),
         integer('active', 0, 1),
         integer('minute', -1, 1439),
-        integer('pwm', 0, 2000),
+        integer('pwm', 0, ServoConfig.maxPulseUs),
         integer('remaining', 0, 1800000),
         angle('pos'),
         angle('target'),

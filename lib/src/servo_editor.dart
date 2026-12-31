@@ -330,6 +330,7 @@ class _ServoEditorState extends State<ServoEditor> {
     return [
       _card('PWM-Kalibrierung', [
         const Text(
+            '500–2500 µs ab Servo-Firmware 0.2.3 und nur für passende Servos. '
             'Ohne montierte Pumpe zuerst die Mitte, dann die Endlagen vorsichtig prüfen.'),
         if (!off)
           FilledButton.tonalIcon(
@@ -337,8 +338,10 @@ class _ServoEditorState extends State<ServoEditor> {
               onPressed: () => _load(off: true),
               label: const Text('Servo ausschalten')),
         const SizedBox(height: 12),
-        _pair(_number(4, 'Untergrenze', 'µs', 1000, 1450, enabled: off),
-            _number(6, 'Obergrenze', 'µs', 1550, 2000, enabled: off)),
+        _pair(_number(4, 'Untergrenze', 'µs', ServoConfig.minPulseUs, 1450,
+                enabled: off),
+            _number(6, 'Obergrenze', 'µs', 1550, ServoConfig.maxPulseUs,
+                enabled: off)),
         const SizedBox(height: 8),
         _number(5, 'Mitte', 'µs', 1100, 1900, enabled: off),
         _toggle(7, 'Drehrichtung umkehren', enabled: off),
@@ -459,9 +462,11 @@ class _NumberDialogState extends State<_NumberDialog> {
   void apply() {
     final value = double.tryParse(controller.text.trim().replaceAll(',', '.'));
     final scaled = (value ?? double.nan) * widget.factor;
+    if (scaled.isFinite && (scaled < widget.min || scaled > widget.max)) {
+      setState(() => error = 'Erlaubt: ${widget.hint}');
+      return;
+    }
     if (!scaled.isFinite ||
-        scaled < widget.min ||
-        scaled > widget.max ||
         (scaled - scaled.round()).abs() > 1e-6) {
       setState(() => error = widget.factor == 1
           ? 'Ganze Zahl eingeben'

@@ -106,6 +106,34 @@ void main() {
     expect(() => ServoSnapshot.parse({...doc('state'), 'id': -1}),
         throwsFormatException);
   });
+  test('Servo 0.2.3 accepts full calibration and live PWM', () {
+    final c = initial.config.edit({4: 500, 5: 1500, 6: 2500});
+    expect(c.validate(), isNull);
+    expect(c.edit({4: 499}).validate(), isNotNull);
+    expect(c.edit({6: 2501}).validate(), isNotNull);
+    ServoSnapshot read(int us) => ServoSnapshot.parse(
+        {...doc('state'), 'v': c.values, 'pwm': us});
+    for (final us in [0, 500, 1500, 2001, 2500]) {
+      expect(read(us).pwm, us);
+    }
+    expect(() => read(2501), throwsFormatException);
+  });
+  testWidgets('enter both full travel endpoints with PWM off', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: ServoEditor(
+            api: controller.api, device: device, calibration: true)));
+    await tester.pumpAndSettle();
+    for (final entry in {'Untergrenze': '500', 'Obergrenze': '2500'}.entries) {
+      await tester.ensureVisible(find.text(entry.key));
+      await tester.tap(find.text(entry.key));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), entry.value);
+      await tester.tap(find.text('Übernehmen'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('${entry.value} µs'), findsOneWidget);
+    }
+  });
   test('limits, duplicates, disabled slots, PWM margin and real speed units',
       () {
     final c = initial.config;
